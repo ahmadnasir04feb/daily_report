@@ -1,0 +1,190 @@
+<?php
+require_once 'config.php';
+
+$message = '';
+
+// Proses Simpan Data saat Form di-Submit
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $tag_number       = $_POST['tag_number'];
+    $item_type        = $_POST['item_type'];
+    $no_work_order    = $_POST['no_work_order'];
+    $work_description = $_POST['work_description'];
+    $check_by         = $_POST['check_by'];
+    $status           = $_POST['status'];
+    $is_breakdown     = $_POST['is_breakdown'];
+    $duration_hours   = $_POST['duration_hours'];
+
+    // Menyiapkan Query dengan Prepared Statement (Aman dari SQL Injection)
+    $stmt = $conn->prepare("INSERT INTO daily_reports (tag_number, item_type, no_work_order, work_description, check_by, status, is_breakdown, duration_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("sssssssd", $tag_number, $item_type, $no_work_order, $work_description, $check_by, $status, $is_breakdown, $duration_hours);
+
+    if ($stmt->execute()) {
+        header("Location: index.php?status=success");
+        exit();
+    } else {
+        $message = "Gagal menyimpan data: " . $stmt->error;
+    }
+    $stmt->close();
+}
+
+// Ambil Data Report dari Database
+$query   = "SELECT * FROM daily_reports ORDER BY created_at DESC";
+$reports = $conn->query($query);
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Daily Report (PHP)</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container my-5">
+    <h2 class="mb-4 text-center">Sistem Daily Report Pekerjaan</h2>
+
+    <?php if (isset($_GET['status']) && $_GET['status'] == 'success'): ?>
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            Data laporan berhasil disimpan!
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($message)): ?>
+        <div class="alert alert-danger" role="alert">
+            <?= $message; ?>
+        </div>
+    <?php endif; ?>
+
+    <!-- Form Input Daily Report -->
+    <div class="card shadow-sm mb-5">
+        <div class="card-header bg-primary text-white">
+            <h5 class="card-title mb-0">Input Laporan Baru</h5>
+        </div>
+        <div class="card-body">
+            <form action="index.php" method="POST">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Tag Number</label>
+                        <input type="text" name="tag_number" class="form-control" placeholder="Contoh: P-101A" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Tipe Pekerjaan</label>
+                        <select name="item_type" class="form-select" required>
+                            <option value="Unplan Notif">Unplan Notif</option>
+                            <option value="Planning Checklist">Planning Checklist</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">No Work Order</label>
+                        <input type="text" name="no_work_order" class="form-control" placeholder="Contoh: WO-2026-001" required>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold">Work Description</label>
+                        <textarea name="work_description" class="form-control" rows="2" placeholder="Jelaskan rincian pengerjaan..." required></textarea>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Checkby (Nama Tim)</label>
+                        <input type="text" name="check_by" class="form-control" placeholder="Contoh: Tim Mekanik A" required>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">Status</label>
+                        <select name="status" class="form-select" required>
+                            <option value="Pending">Pending</option>
+                            <option value="Progress">Progress</option>
+                            <option value="Finish">Finish</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">Kondisi Equipment</label>
+                        <select name="is_breakdown" class="form-select" required>
+                            <option value="Tidak">Tidak Breakdown</option>
+                            <option value="Breakdown">Breakdown</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold">Durasi (Jam)</label>
+                        <input type="number" step="0.1" min="0" name="duration_hours" class="form-control" placeholder="e.g. 2.5" required>
+                    </div>
+                </div>
+
+                <div class="mt-4 text-end">
+                    <button type="submit" class="btn btn-success px-4">Simpan Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabel Tampilan Data Report -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white">
+            <h5 class="card-title mb-0">Riwayat Daily Report</h5>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table table-hover table-striped align-middle">
+                <thead class="table-secondary">
+                    <tr>
+                        <th>#</th>
+                        <th>Tag Number</th>
+                        <th>Tipe</th>
+                        <th>No WO</th>
+                        <th>Deskripsi</th>
+                        <th>Checkby</th>
+                        <th>Status</th>
+                        <th>Breakdown?</th>
+                        <th>Lama (Jam)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if ($reports && $reports->num_rows > 0): ?>
+                        <?php $no = 1; while ($row = $reports->fetch_assoc()): ?>
+                            <tr>
+                                <td><?= $no++; ?></td>
+                                <td><strong><?= htmlspecialchars($row['tag_number']); ?></strong></td>
+                                <td><span class="badge bg-info text-dark"><?= htmlspecialchars($row['item_type']); ?></span></td>
+                                <td><?= htmlspecialchars($row['no_work_order']); ?></td>
+                                <td><?= nl2br(htmlspecialchars($row['work_description'])); ?></td>
+                                <td><?= htmlspecialchars($row['check_by']); ?></td>
+                                <td>
+                                    <?php if ($row['status'] === 'Finish'): ?>
+                                        <span class="badge bg-success">Finish</span>
+                                    <?php elseif ($row['status'] === 'Progress'): ?>
+                                        <span class="badge bg-warning text-dark">Progress</span>
+                                    <?php else: ?>
+                                        <span class="badge bg-secondary">Pending</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($row['is_breakdown'] === 'Breakdown'): ?>
+                                        <span class="badge bg-danger">Breakdown</span>
+                                    <?php else: ?>
+                                        <span class="badge bg-light text-dark border">Tidak</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= htmlspecialchars($row['duration_hours']); ?> Jam</td>
+                            </tr>
+                        <?php endwhile; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="9" class="text-center text-muted">Belum ada data daily report.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/jszip/bootstrap.bundle.min.js"></script>
+</body>
+</html>
